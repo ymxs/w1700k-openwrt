@@ -1,0 +1,19 @@
+# W1700K platform tuning - ubi2-oc (overclocked) profile.
+#
+# Upstream merged the overclock into `ubi2` (435f421e92) and gates the
+# 1250-1400 MHz OPPs (`turbo-mode` in dts/an7581.dtsi) behind this `boost`
+# switch; default 0 leaves the table capped at 1.2 GHz.
+#
+# Paired with /etc/config/w1700k max_freq=1200000 for this profile, this does
+# NOT produce a faster device today - the ceiling holds the governor at 1.2 GHz.
+# It is set to 1 so the two files agree on intent and raising max_freq to
+# 1400000 is then the only edit needed to actually reach the turbo OPPs.
+#
+# That is only defensible because 435f421e92 also corrected the PM-domain
+# voltage formula from "500 + state*50" to "700 + state*50". Under the old
+# formula every OPP drew the voltage meant for a frequency 200 MHz lower - the
+# undervolt BUG_REPORT.md traced the random reboots to. Do not raise max_freq
+# on a tree older than that commit.
+
+config settings 'settings'
+	option boost '1'

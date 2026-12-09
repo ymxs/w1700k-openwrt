@@ -2,27 +2,31 @@
 #
 # Consumed by /etc/init.d/w1700k-cpufreq on every boot.
 #
-# The overclocked OPP table extends the range from 1200 MHz to 1400 MHz, but
-# the firmware (ATF) voltage table was not raised with it: the PM-domain PLL
-# formula is shifted from "500 + state*50" to "700 + state*50", so every OPP
-# runs at the voltage the firmware intended for a frequency 200 MHz lower.
-# In other words ubi2-oc is a uniform ~200 MHz undervolt, not just extra
-# clock headroom. Marginal DRAM/CPU state under that condition shows up as
-# silent single-bit corruption, which the kernel then trips over in the timer
-# tick path - the random reboot / kernel panic this profile was being blamed
-# for.
+# HISTORY: this profile used to be a uniform ~200 MHz undervolt. The overclocked
+# OPP table extended to 1400 MHz while the ATF voltage table was not raised with
+# it, leaving the PM-domain PLL formula at "500 + state*50" - the voltage the
+# firmware intended for a frequency 200 MHz lower. Marginal DRAM/CPU state under
+# that condition showed up as silent single-bit corruption that the kernel then
+# tripped over in the timer tick path, i.e. the random reboot / kernel panic
+# this profile was being blamed for (see BUG_REPORT.md).
 #
-# These settings keep the extra headroom reachable but stop the board from
-# sitting in the most marginal part of the curve by default.
+# Upstream fixed the formula ("700 + state*50") in 435f421e92, so voltage now
+# tracks frequency across the whole table and the turbo OPPs are no longer
+# undervolted. Two settings below still matter: never sit on "performance"
+# (that commit also made ubi2 default to it), and keep a sane ceiling.
 
 config cpufreq 'cpufreq'
 	# Never leave the "performance" governor in place: it holds all cores at
 	# the top OPP 24/7, which is precisely the undervolted worst case.
 	option governor 'ondemand'
 
-	# Cap at the vendor-rated 1.2 GHz instead of the overclocked 1.4 GHz top
-	# OPP. Set to 1400000 to re-enable the full overclock, or 0 to inherit
-	# the default (no cap).
+	# Vendor-rated ceiling, unchanged from before. The turbo OPPs (1.25-1.4 GHz)
+	# are only reachable once /etc/config/cpufreq sets boost=1, and this cap
+	# decides how far the governor may then climb - so with boost on and this at
+	# 1200000 the board behaves as before: turbo available, never entered.
+	# Raise to 1400000 for the full overclock; upstream corrected the PM-domain
+	# voltage formula in 435f421e92, so the top OPP now runs at its intended
+	# voltage rather than the 200 MHz-undervolted one BUG_REPORT.md blamed.
 	option max_freq '1200000'
 
 	# Let the governor idle down when the router is quiet.
