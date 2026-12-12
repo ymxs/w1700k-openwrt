@@ -252,6 +252,35 @@ else
     exit 1
 fi
 
+# -------------------------------------------------
+# usteer: check pcap return values (GCC 15 build fix)
+#
+# libpcap declares pcap_compile/pcap_setfilter/pcap_loop with
+# __attribute__((warn_unused_result)) and usteer's own CMakeLists.txt adds
+# -Wall -Werror, so the feed package fails to compile on the GCC 15 toolchain:
+#
+#   monitor.c:193:9: error: ignoring return value of 'pcap_compile' ...
+#                      [-Werror=unused-result]
+#
+# usteer is selected in config.diff (usteer=y, via luci-app-usteer), so the
+# whole build fails until this applies. Dropped into the feed package's
+# patches/ directory, which is where quilt looks for it.
+# -------------------------------------------------
+USTEER_PKG=package/feeds/packages/usteer
+if [ -d "$USTEER_PKG" ]; then
+    mkdir -p "$USTEER_PKG/patches"
+    if [ -f "$DK_PROFILE/patches/901-usteer-check-pcap-return-values.patch" ]; then
+        cp -f "$DK_PROFILE/patches/901-usteer-check-pcap-return-values.patch" "$USTEER_PKG/patches/"
+        echo "usteer patch: 901-usteer-check-pcap-return-values.patch"
+    else
+        echo "ERROR: usteer patch missing: 901-usteer-check-pcap-return-values.patch" >&2
+        exit 1
+    fi
+else
+    echo "ERROR: $USTEER_PKG not found; the packages feed did not install usteer" >&2
+    exit 1
+fi
+
 
 # -------------------------------------------------
 # Transparent proxy: nikki + mihomo (Clash.Meta)

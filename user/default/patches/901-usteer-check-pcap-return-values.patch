@@ -1,0 +1,58 @@
+From: ymxs <ymxs@users.noreply.github.com>
+Subject: [PATCH] usteer: check the return values of the pcap calls
+
+monitor.c discards the return values of pcap_compile(), pcap_setfilter() and
+pcap_loop(). libpcap declares all three __attribute__((warn_unused_result)),
+and usteer's CMakeLists.txt compiles with -Wall -Werror, so GCC 15 (the
+OpenWrt 25.12 toolchain) aborts the build:
+
+  monitor.c:193:9: error: ignoring return value of 'pcap_compile' declared
+                       with attribute 'warn_unused_result' [-Werror=unused-result]
+  monitor.c:194:9: error: ignoring return value of 'pcap_setfilter' declared
+                       with attribute 'warn_unused_result'
+  monitor.c:208:9: error: ignoring return value of 'pcap_loop' declared
+                       with attribute 'warn_unused_result'
+
+A capture filter that failed to compile means the daemon would monitor the
+wrong traffic, so treat it as a start-up failure instead of discarding it;
+a pcap_loop() error is worth logging.
+
+Also add the missing string-literal concatenation in "port "APMGR_PORT_STR.
+It only compiles because APMGR_PORT_STR happens to expand to a string literal.
+
+---
+ monitor.c | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+--- a/monitor.c
++++ b/monitor.c
+@@ -190,8 +190,17 @@
+ 			return 1;
+ 	}
+ 
+-	pcap_compile(pcap, &fp, "port "APMGR_PORT_STR, 1, PCAP_NETMASK_UNKNOWN);
+-	pcap_setfilter(pcap, &fp);
++	if (pcap_compile(pcap, &fp, "port " APMGR_PORT_STR, 1,
++			PCAP_NETMASK_UNKNOWN) < 0) {
++		fprintf(stderr, "Failed to compile filter: %s\n",
++			pcap_geterr(pcap));
++		return 1;
++	}
++	if (pcap_setfilter(pcap, &fp) < 0) {
++		fprintf(stderr, "Failed to set filter: %s\n",
++			pcap_geterr(pcap));
++		return 1;
++	}
+ 
+ 	switch (pcap_datalink(pcap)) {
+ 	case DLT_EN10MB:
+@@ -205,7 +214,8 @@
+ 		return -1;
+ 	}
+ 
+-	pcap_loop(pcap, 0, recv_packet, NULL);
++	if (pcap_loop(pcap, 0, recv_packet, NULL) < 0)
++		fprintf(stderr, "pcap_loop: %s\n", pcap_geterr(pcap));
+ 	pcap_close(pcap);
+ 
+ 	return 0;
