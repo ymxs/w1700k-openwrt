@@ -283,6 +283,34 @@ fi
 
 
 # -------------------------------------------------
+# iwinfo: upstream PKG_MIRROR_HASH does not match its own tarball
+#
+# At 4e8f96b7d7 upstream bumped libiwinfo to 2026-12-08 (1bf55667) and wrote
+# PKG_MIRROR_HASH 5f263e16d3e4...  The tarball generated during the build
+# hashes to fac1b06b7ce8..., so download.pl aborts and the world build stops:
+#
+#   Hash mismatch for file libiwinfo-2026.12.08~1bf55667.tar.zst
+#
+# The source is fine - the pinned commit checks out and packs correctly - so
+# the stale expectation is the defect. Dropping the line makes the package use
+# PKG_SOURCE_VERSION (unchanged) as the only reference. Remove this once
+# upstream records a hash that matches what it produces.
+# -------------------------------------------------
+IWINFO_MK=package/network/utils/iwinfo/Makefile
+if [ -f "$IWINFO_MK" ]; then
+    if grep -q '^PKG_MIRROR_HASH:=5f263e16d3e4' "$IWINFO_MK"; then
+        sed -i '/^PKG_MIRROR_HASH:=5f263e16d3e4/d' "$IWINFO_MK"
+        echo "iwinfo: dropped stale PKG_MIRROR_HASH (upstream hash does not match its own tarball)"
+    else
+        echo "iwinfo: no stale PKG_MIRROR_HASH present (upstream may have fixed it)"
+    fi
+else
+    echo "ERROR: $IWINFO_MK not found" >&2
+    exit 1
+fi
+
+
+# -------------------------------------------------
 # Transparent proxy: nikki + mihomo (Clash.Meta)
 #
 # OpenClash and the eBPF-based honk proxy were both removed from this
